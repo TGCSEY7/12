@@ -1,0 +1,2189 @@
+local UIS = game:GetService("UserInputService")
+
+local DRW = { n = 0 }
+local DIAG = nil
+
+local P   = game:GetService("Players")
+
+local RS  = game:GetService("RunService")
+
+local lp  = P.LocalPlayer
+
+local cam = workspace.CurrentCamera
+
+local SoundService = game:GetService("SoundService")
+
+local TweenService = game:GetService("TweenService")
+
+local function tw(o, t, props) TweenService:Create(o, t, props):Play() end
+
+local function safeGlobal(name)
+    local ok, v = pcall(function() return getgenv()[name] end)
+    if ok then return v end
+    return nil
+end
+
+local hookfunction = safeGlobal("hookfunction")
+
+local function guiParent()
+    local hiddenGui = nil
+    pcall(function()
+        if gethui then
+            hiddenGui = gethui()
+        end
+    end)
+    if hiddenGui then
+        return hiddenGui
+    end
+    local pg = lp:FindFirstChildOfClass("PlayerGui")
+    if not pg then
+        pg = lp:WaitForChild("PlayerGui", 10)
+    end
+    return pg
+end
+
+local randGlobalKey = "Tl"..tostring(math.random(100000,999999))
+
+local randGuiName = "g"..tostring(math.random(100000,999999))
+
+local randBallPrefix = "b"..tostring(math.random(100000,999999))
+
+local CFG = {}
+CFG["enable".."ESP"]   = true
+CFG["aim".."Assist"]   = true
+CFG["box"]         = true
+CFG["skeleton"]    = true
+CFG["name"]        = true
+CFG["health"]      = true
+CFG["distance"]    = true
+CFG["weaponESP"]   = true
+CFG["color"]       = Color3.fromRGB(255, 60, 60)
+CFG["vis".."Color"]    = Color3.fromRGB(0, 255, 100)
+CFG["skelOccludedColor"]   = Color3.fromRGB(120,120,120)
+CFG["fov"]         = 85
+CFG["show".."Fov"]     = true
+CFG["aim".."Visible"]  = true
+CFG["show".."Ball"]    = true
+CFG["hide".."BallUI"]  = false
+CFG["npc".."Master"]   = true
+CFG["npc".."ESP"]      = false
+CFG["npc".."Aim"]      = false
+CFG["npc".."Box"]      = true
+CFG["npc".."Name"]     = true
+CFG["npc".."Health"]   = true
+CFG["npc".."Skeleton"] = true
+CFG["npc".."Weapon"]   = true
+CFG["npc".."Boss"]     = true
+CFG["npc".."BossOnly"] = false
+CFG["npc".."BossAim"]  = true
+CFG["saOn"]        = false
+CFG["saHead"]      = true
+CFG["saTeam"]      = true
+CFG["saWall"]      = true
+CFG["saShowFov"]   = false
+CFG["saTracer"]    = true
+CFG["saNPC"]       = false
+CFG["saFov"]       = 130
+CFG["saChance"]    = 100
+CFG["saDamage"]     = false
+CFG["saDamageVal"]  = 35
+CFG["saDamageRate"] = 5
+CFG["saDmgRange"]   = true
+CFG["saDmgJitter"]  = true
+CFG["ballSize"]    = 38
+CFG["smooth"]      = 20
+CFG["pred"]        = 0
+CFG["recoil"]      = 0
+CFG["scope".."Fov"]    = 45
+CFG["scope".."Hold"]   = true
+CFG["scope".."AutoAim"]= true
+CFG["item".."ESP"]     = false
+CFG["item".."Trash"]   = false
+CFG["item".."Bin"]     = false
+CFG["item".."Drop"]    = false
+CFG["item".."Barrel"]  = false
+CFG["item".."Crate"]   = false
+CFG["item".."Mil"]     = false
+CFG["item".."Sulfur"]  = false
+CFG["item".."Metal"]   = false
+CFG["item".."Stone"]   = false
+CFG["item".."Wood"]    = false
+CFG["item".."Food"]    = false
+
+local FOV_MIN, FOV_MAX = 30, 400
+
+local ITEM_MAX  = 100
+
+local ACCENT = Color3.fromRGB(90, 130, 255)
+local SCOPE_COLOR = Color3.fromRGB(50, 210, 140)
+local BG_DARK = Color3.fromRGB(18, 20, 26)
+local PANEL_BG = Color3.fromRGB(24, 27, 35)
+local ELEM_BG = Color3.fromRGB(33, 37, 48)
+local TEXT_COLOR = Color3.fromRGB(235, 240, 255)
+local SUB_TEXT_COLOR = Color3.fromRGB(140, 150, 170)
+
+local WEAPON_CN = {
+    ["rock"]="石头", ["stone"]="石头", ["boulder"]="大石头", ["bone"]="骨头",
+    ["bone fragment"]="骨片", ["sharp rock"]="尖石", ["club"]="木棒",
+    ["wooden club"]="木棒", ["bone club"]="骨棒", ["mace"]="钉锤",
+    ["spiked club"]="钉棒", ["hammer"]="锤", ["sledgehammer"]="大锤",
+    ["war hammer"]="战锤", ["mallet"]="木槌", ["spear"]="矛",
+    ["stone spear"]="石矛", ["wooden spear"]="木矛", ["wood spear"]="木矛",
+    ["iron spear"]="铁矛", ["bronze spear"]="青铜矛", ["metal spear"]="金属矛",
+    ["bone spear"]="骨矛", ["sharpened stick"]="削尖木棍", ["knife"]="刀",
+    ["stone knife"]="石刀", ["wood knife"]="木刀", ["wooden knife"]="木刀",
+    ["bone knife"]="骨刀", ["metal knife"]="金属刀", ["iron knife"]="铁刀",
+    ["shiv"]="尖刀", ["sharp knife"]="利刀", ["sword"]="剑",
+    ["iron sword"]="铁剑", ["bronze sword"]="青铜剑", ["metal sword"]="金属剑",
+    ["steel sword"]="钢剑", ["long sword"]="长剑", ["machete"]="砍刀",
+    ["cleaver"]="切肉刀", ["kukri"]="弯刀", ["hatchet"]="手斧",
+    ["axe"]="斧", ["stone axe"]="石斧", ["metal axe"]="金属斧",
+    ["steel axe"]="钢斧", ["iron axe"]="铁斧", ["battle axe"]="战斧",
+    ["fire axe"]="消防斧", ["pickaxe"]="镐", ["stone pickaxe"]="石镐",
+    ["metal pickaxe"]="金属镐", ["steel pickaxe"]="钢镐", ["iron pickaxe"]="铁镐",
+    ["war axe"]="战斧", ["tomahawk"]="战斧", ["chainsaw"]="电锯",
+    ["crowbar"]="撬棍", ["bat"]="棒球棍", ["baton"]="警棍",
+    ["scythe"]="镰刀", ["wrench"]="扳手", ["pipe"]="管道",
+    ["metal pipe"]="金属管", ["baseball bat"]="棒球棍", ["spiked bat"]="钉棒",
+    ["bow"]="弓", ["wooden bow"]="木弓", ["crossbow"]="十字弩",
+    ["arrow"]="箭", ["compound bow"]="复合弓", ["long bow"]="长弓",
+    ["pistol"]="手枪", ["revolver"]="左轮", ["python"]="蟒蛇左轮",
+    ["glock"]="格洛克", ["m1911"]="M1911", ["deagle"]="沙漠之鹰",
+    ["handgun"]="手枪", ["semi pistol"]="半自动手枪", ["gun"]="枪",
+    ["rifle"]="步枪", ["sniper"]="狙击枪", ["shotgun"]="霰弹枪",
+    ["smg"]="冲锋枪", ["machine gun"]="机枪", ["ak"]="AK",
+    ["ak47"]="AK47", ["ak74"]="AK74", ["ak74u"]="AK74U",
+    ["ar"]="AR", ["ar15"]="AR15", ["m4"]="M4", ["m4a1"]="M4A1",
+    ["m16"]="M16", ["m14"]="M14", ["m249"]="M249", ["m60"]="M60",
+    ["uzi"]="乌兹", ["mp5"]="MP5", ["mp40"]="MP40", ["p90"]="P90",
+    ["vector"]="维克托", ["scorpion"]="蝎式", ["skorpion"]="蝎式",
+    ["pkm"]="PKM", ["rpk"]="RPK", ["lmg"]="轻机枪", ["hmg"]="重机枪",
+    ["barret"]="巴雷特", ["barrett"]="巴雷特", ["awp"]="AWP", ["awm"]="AWM",
+    ["kar98"]="Kar98", ["kar98k"]="Kar98K", ["mosin"]="莫辛纳甘",
+    ["remington"]="雷明顿", ["double barrel"]="双管霰弹", ["double barrel shotgun"]="双管霰弹",
+    ["pump shotgun"]="泵动霰弹", ["pump action"]="泵动", ["semi auto"]="半自动",
+    ["semi automatic rifle"]="半自动步枪", ["bolt action"]="栓动",
+    ["bolt action rifle"]="栓动步枪", ["assault rifle"]="突击步枪",
+    ["battle rifle"]="战斗步枪", ["nail gun"]="钉枪", ["nailgun"]="钉枪",
+    ["salvaged python"]="废土蟒蛇", ["salvaged ak47"]="废土AK47",
+    ["salvaged ak47u"]="废土AK47U", ["salvaged ak74u"]="废土AK74U",
+    ["salvaged pipe"]="废土管道枪", ["salvaged pipe rifle"]="废土管道步枪",
+    ["salvaged pipe shotgun"]="废土管道霰弹", ["salvaged smg"]="废土冲锋枪",
+    ["salvaged pump"]="废土泵动霰弹", ["salvaged pump action"]="废土泵动霰弹",
+    ["salvaged skorpion"]="废土蝎式", ["salvaged rifle"]="废土步枪",
+    ["salvaged pistol"]="废土手枪", ["military pkm"]="军规PKM",
+    ["military m4a1"]="军规M4A1", ["military barret"]="军规巴雷特",
+    ["military barrett"]="军规巴雷特", ["military ak47"]="军规AK47",
+    ["military ak74"]="军规AK74", ["military rifle"]="军规步枪",
+    ["military shotgun"]="军规霰弹", ["military sniper"]="军规狙击枪",
+    ["military pistol"]="军规手枪", ["improvised"]="简易",
+    ["improvised rifle"]="简易步枪", ["improvised pistol"]="简易手枪",
+    ["improvised bow"]="简易弓", ["improvised spear"]="简易矛",
+    ["improvised knife"]="简易刀", ["grenade"]="手雷",
+    ["frag grenade"]="破片手雷", ["molotov"]="燃烧瓶",
+    ["molotov cocktail"]="燃烧瓶", ["lighter"]="打火机",
+    ["teargas"]="催泪弹", ["smoke"]="烟雾弹", ["smoke grenade"]="烟雾弹",
+    ["flash"]="闪光弹", ["flashbang"]="闪光弹", ["pipe bomb"]="管道炸弹",
+    ["c4"]="C4", ["tool"]="工具", ["weapon"]="武器", ["pick"]="镐",
+    ["torch"]="火把", ["flare"]="信号弹", ["shovel"]="铲子",
+    ["stone shovel"]="石铲", ["repair tool"]="修理工具",
+    ["building hammer"]="建造锤", ["flashlight"]="手电筒",
+    ["binoculars"]="望远镜", ["bandage"]="绷带", ["medkit"]="医疗包",
+    ["apple"]="苹果", ["berry"]="浆果", ["mushroom"]="蘑菇",
+    ["water bottle"]="水瓶", ["canteen"]="水壶", ["fur"]="兽皮",
+    ["cloth"]="布料", ["leather"]="皮革", ["rope"]="绳子",
+    ["wood"]="木头", ["stone chunk"]="石块", ["metal fragment"]="金属碎片",
+    ["scrap"]="废料",
+}
+
+local WEAPON_LIST = {}
+for k in pairs(WEAPON_CN) do table.insert(WEAPON_LIST, k) end
+table.sort(WEAPON_LIST, function(a, b) return #a > #b end)
+
+local function translateWeapon(name)
+    if not name or name == "" then return "未知武器" end
+    local ln = string.lower(name):gsub("^%s*(.-)%s*$", "%1")
+    if WEAPON_CN[ln] then return WEAPON_CN[ln] end
+    for _, kw in ipairs(WEAPON_LIST) do
+        if ln:find(kw, 1, true) then return WEAPON_CN[kw] end
+    end
+    return "未知武器"
+end
+
+local ATTACHMENT_KEYWORDS = {
+    "scope", "sight", "optic", "red dot", "holo", "acog",
+    "mag", "magazine", "clip", "ammo",
+    "grip", "foregrip", "handguard",
+    "silencer", "suppressor", "muzzle", "flash hider", "brake",
+    "stock", "barrel", "receiver", "rail", "mount",
+    "laser", "flashlight", "light", "sling", "bipod",
+    "part", "piece", "attachment", "bolt", "screw", "nut", "pin", "weld", "motor", "grip", "hitbox",
+    "瞄", "镜", "弹匣", "握把", "消音", "枪口", "枪托", "枪管", "零件", "部件"
+}
+
+local function isAttachmentName(n)
+    if not n or n == "" then return true end
+    local ln = string.lower(n)
+    for _, kw in ipairs(ATTACHMENT_KEYWORDS) do
+        if ln:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function getWeaponName(char)
+    if not char then return nil end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if tool and tool.Name and tool.Name ~= "" and not isAttachmentName(tool.Name) then
+        return tool.Name
+    end
+    for _, mn in ipairs({"RightHand", "Right Arm", "LeftHand", "Left Arm"}) do
+        local m = char:FindFirstChild(mn)
+        if m and m:IsA("BasePart") then
+            for _, c in ipairs(m:GetChildren()) do
+                if c:IsA("Model") and c:FindFirstChild("Handle") then
+                    if c.Name and c.Name ~= "" and not isAttachmentName(c.Name) then
+                        return c.Name
+                    end
+                end
+            end
+        end
+    end
+    for _, mn in ipairs({"RightHand", "Right Arm", "LeftHand", "Left Arm"}) do
+        local m = char:FindFirstChild(mn)
+        if m and m:IsA("BasePart") then
+            for _, c in ipairs(m:GetChildren()) do
+                if c:IsA("BasePart") and c.Name and c.Name ~= "" and not isAttachmentName(c.Name) then
+                    return c.Name
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local NPC_TRANSLATE = {
+    { "military sniper",  "军方狙击手" }, { "military soldier", "军方士兵" },
+    { "military guard",   "军方守卫" }, { "military npc",     "军方单位" },
+    { "military",         "军方单位" }, { "boss",             "猪逼" },
+    { "boar",             "野猪" }, { "wolf",             "狼" },
+    { "bear",             "熊" }, { "deer",             "鹿" },
+    { "zombie",           "僵尸" }, { "bandit",           "强盗" },
+    { "raider",           "掠夺者" }, { "scientist",        "科学家" },
+    { "cultist",          "教徒" }, { "turret",           "炮塔" },
+    { "guard",            "守卫" },
+}
+
+local function tr(name)
+    if not name then return "" end
+    local ln = string.lower(name)
+    for _, pair in ipairs(NPC_TRANSLATE) do
+        if string.find(ln, pair[1], 1, true) then return pair[2] end
+    end
+    return name
+end
+
+local BOSS_WORDS = {"boss", "elite", "champion", "leader", "warlord", "chief", "king", "首领", "精英", "头目", "王"}
+
+local function isBossName(name)
+    if not name or name == "" then return false end
+    local ln = string.lower(name)
+    for _, kw in ipairs(BOSS_WORDS) do
+        if ln:find(kw, 1, true) then return true end
+    end
+    return false
+end
+if _G[randGlobalKey] then pcall(_G[randGlobalKey]) end
+
+local GUI, DEAD = nil, false
+
+local cons = {}
+
+local function bind(c) table.insert(cons, c); return c end
+
+local function new(cls, props, parent)
+    local o = Instance.new(cls)
+    for k, v in pairs(props or {}) do pcall(function() o[k] = v end) end
+    if parent then o.Parent = parent end
+    return o
+end
+
+local function corner(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+
+local function stroke(p, c, t) return new("UIStroke", { Color = c, Thickness = t or 1 }, p) end
+
+local rayCache = setmetatable({}, { __mode = "k" })
+
+local function rayParamsFor(ch)
+    local owner = lp.Character
+    local rec = rayCache[ch]
+    if rec and rec.owner == owner then return rec.p end
+    local p = RaycastParams.new()
+    p.FilterType = Enum.RaycastFilterType.Exclude
+    p.IgnoreWater = true
+    p.FilterDescendantsInstances = { owner, ch }
+    rayCache[ch] = { p = p, owner = owner }
+    return p
+end
+
+local visCache = setmetatable({}, { __mode = "k" })
+
+local VIS_TTL = 0.18
+
+local function computeVisible(ch)
+    local head = ch:FindFirstChild("Head")
+    if not head then return false end
+    local r = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")
+    local midPos = r and r.Position or head.Position
+    local ignore = {}
+    if lp.Character then ignore[#ignore + 1] = lp.Character end
+    ignore[#ignore + 1] = ch
+    local okG, list = pcall(function() return cam:GetPartsObscuringTarget({ head.Position, midPos }, ignore) end)
+    if okG and list then
+        for _, part in ipairs(list) do
+            if part and part.Parent and part ~= head then
+                local tr = part.Transparency or 0
+                if part.CanCollide ~= false and tr <= 0.7 then return false end
+            end
+        end
+        return true
+    end
+    local camPos = cam.CFrame.Position
+    local params = rayParamsFor(ch)
+    local function blocked(targetPos)
+        local delta = targetPos - camPos
+        local dist = delta.Magnitude
+        if dist < 0.05 then return false end
+        local dir = delta / dist
+        local origin = camPos
+        for _ = 1, 4 do
+            local res = workspace:Raycast(origin, targetPos - origin, params)
+            if not res then return false end
+            local hit = res.Instance
+            if not hit.CanCollide or hit.Transparency > 0.7 then
+                origin = res.Position + dir * 0.05
+            else
+                return true
+            end
+        end
+        return false
+    end
+    if blocked(head.Position) then return false end
+    if r and blocked(midPos) then return false end
+    return true
+end
+
+local function isVisible(ch)
+    if not CFG["aim".."Visible"] then return true end
+    local now = os.clock()
+    local rec = visCache[ch]
+    if rec then
+        if now - rec.t < VIS_TTL then return rec.v end
+        local v = computeVisible(ch)
+        rec.t, rec.v = now, v
+        return v
+    end
+    local v = computeVisible(ch)
+    visCache[ch] = { t = now, v = v }
+    return v
+end
+
+local wepCache = setmetatable({}, { __mode = "k" })
+
+local function getWeaponNameCached(ch)
+    local now = os.clock()
+    local rec = wepCache[ch]
+    if rec and now - rec.t < 0.35 then return rec.v end
+    local v = getWeaponName(ch)
+    if rec then
+        rec.t, rec.v = now, v
+        return v
+    end
+    wepCache[ch] = { t = now, v = v }
+    return v
+end
+
+local wcnCache = {}
+
+local function translateWeaponCached(name)
+    local c = wcnCache[name]
+    if c == nil then
+        c = translateWeapon(name)
+        wcnCache[name] = c
+    end
+    return c
+end
+
+local velCache = setmetatable({}, {__mode = "k"})
+
+local function getVel(ch, pos)
+    local now = os.clock()
+    local rec = velCache[ch]
+    if rec then
+        local dt = now - rec.t
+        if dt > 0.002 and dt < 0.5 then
+            local v = (pos - rec.p) / dt
+            local nv = rec.v:Lerp(v, 0.5)
+            velCache[ch] = { p = pos, t = now, v = nv }
+            return nv
+        end
+    end
+    velCache[ch] = { p = pos, t = now, v = Vector3.zero }
+    return Vector3.zero
+end
+
+local bowSound = new("Sound", { SoundId = "rbxassetid://5446322001", Volume = 1, Parent = SoundService })
+
+local NPCs = {}
+
+local isAiming = false
+
+local scopeActive = false
+
+local baseFOV = (cam and cam.FieldOfView) or 70
+
+local balls, sliders = {}, {}
+
+local activeSlider, activeSliderTouch = nil, nil
+
+local isMin = false
+
+local function setScope(on)
+    on = not not on
+    if scopeActive == on then return end
+    scopeActive = on
+    if cam then
+        if on then cam.FieldOfView = CFG["scope".."Fov"] else cam.FieldOfView = baseFOV end
+    end
+    pcall(function() bowSound:Play() end)
+end
+
+local function makeBall(caption, col, xs, ys, order)
+    local g = new("ScreenGui", { Name = randBallPrefix.."_"..caption, ResetOnSpawn = false, DisplayOrder = order, IgnoreGuiInset = true }, guiParent())
+    local btn = new("TextButton", {
+        Size = UDim2.fromOffset(CFG.ballSize, CFG.ballSize), Position = UDim2.new(xs, 0, ys, 0),
+        BackgroundColor3 = Color3.fromRGB(20, 22, 30), BackgroundTransparency = 0.25,
+        Text = caption, TextColor3 = Color3.new(1,1,1),
+        Font = Enum.Font.GothamBold, TextSize = 11, Active = true, Selectable = false,
+    }, g)
+    corner(btn, CFG.ballSize / 2)
+    local st = stroke(btn, col, 2)
+    st.Transparency = 0.2
+    local hl = new("Frame", {Size=UDim2.new(1,0,0.5,0), BackgroundColor3=Color3.new(1,1,1), BackgroundTransparency=0.9, ZIndex=2}, btn)
+    corner(hl, 20)
+    local rec = { btn = btn, gui = g, caption = caption, pressed = false, touch = nil,
+                dragStart = nil, btnStart = nil, moved = false, pressTime = 0, stroke = st }
+    table.insert(balls, rec)
+    return rec
+end
+
+local aimBall   = makeBall("自瞄", ACCENT, 0.85, 0.60, 9999)
+
+local scopeBall = makeBall("开镜", SCOPE_COLOR, 0.85, 0.52, 9998)
+
+local function applyBallSize()
+    local bsz = CFG.ballSize
+    for i = 1, #balls do
+        local b = balls[i]
+        b.btn.Size = UDim2.fromOffset(bsz, bsz)
+        local c = b.btn:FindFirstChildOfClass("UICorner")
+        if c then c.CornerRadius = UDim.new(0, bsz / 2) end
+    end
+end
+
+local function ballRect(b)
+    local ap = b.btn.AbsolutePosition
+    local as = b.btn.AbsoluteSize
+    if as.X > 0 and as.Y > 0 then return ap.X, ap.Y, as.X, as.Y end
+    local vs = cam.ViewportSize
+    local x = b.btn.Position.X.Scale * vs.X + b.btn.Position.X.Offset
+    local y = b.btn.Position.Y.Scale * vs.Y + b.btn.Position.Y.Offset
+    local w = b.btn.Size.X.Scale * vs.X + b.btn.Size.X.Offset
+    local h = b.btn.Size.Y.Scale * vs.Y + b.btn.Size.Y.Offset
+    return x, y, w, h
+end
+
+local function inRect(rx, ry, rw, rh, pos)
+    return pos.X >= rx and pos.X <= rx + rw and pos.Y >= ry and pos.Y <= ry + rh
+end
+
+local function ballAt(pos)
+    if not CFG["show".."Ball"] then return nil end
+    for _, b in ipairs(balls) do
+        local x, y, w, h = ballRect(b)
+        if inRect(x, y, w, h, pos) then return b end
+    end
+end
+
+local function sliderAt(pos)
+    if isMin then return nil end
+    for _, s in ipairs(sliders) do
+        if s.page.Visible and s.track.Visible then
+            local p, sz = s.track.AbsolutePosition, s.track.AbsoluteSize
+            if pos.X >= p.X - 10 and pos.X <= p.X + sz.X + 10 and pos.Y >= p.Y - 14 and pos.Y <= p.Y + sz.Y + 14 then
+                return s
+            end
+        end
+    end
+end
+
+local FovCircle, TracerLine, SAFovCircle, SATracer
+local currentSAPart = nil
+local saUnhook, SA_READY, SA_HOOK_CAPABLE = nil, false, false
+local installSAHooks
+
+local function uninstallSAHooks()
+    if saUnhook then
+        local f = saUnhook
+        saUnhook = nil
+        pcall(f)
+    end
+end
+
+local function delayed(sec, fn)
+    if task and task.delay then
+        task.delay(sec, fn)
+    elseif delay then
+        delay(sec, fn)
+    else
+        pcall(fn)
+    end
+end
+
+local tabCol, contentBox
+
+local function applySAFov()
+    if not SAFovCircle then return end
+    SAFovCircle.Size = UDim2.fromOffset(CFG["saFov"]*2, CFG["saFov"]*2)
+    local c = SAFovCircle:FindFirstChildOfClass("UICorner")
+    if c then c.CornerRadius = UDim.new(0, CFG["saFov"]) end
+end
+
+local function applyFov()
+    if not FovCircle then return end
+    FovCircle.Size = UDim2.fromOffset(CFG.fov*2, CFG.fov*2)
+    local c = FovCircle:FindFirstChildOfClass("UICorner")
+    if c then c.CornerRadius = UDim.new(0, CFG.fov) end
+end
+
+local function makeSlider(page, y, label, minV, maxV, initV, col, onChange)
+    local row = new("Frame", { Size = UDim2.new(1,0,0,36), Position = UDim2.fromOffset(0,y),
+        BackgroundColor3 = ELEM_BG }, page)
+    corner(row,6)
+    new("TextLabel", { Size = UDim2.new(1,-50,0,14), Position = UDim2.fromOffset(8,4), BackgroundTransparency=1,
+        Text=label, Font=Enum.Font.Gotham, TextSize=11, TextXAlignment=Enum.TextXAlignment.Left,
+        TextColor3=TEXT_COLOR }, row)
+    local valLbl = new("TextLabel", { Size=UDim2.fromOffset(44,14), Position=UDim2.new(1,-46,0,4), BackgroundTransparency=1,
+        Text=tostring(initV), Font=Enum.Font.GothamBold, TextSize=11,
+        TextXAlignment=Enum.TextXAlignment.Right, TextColor3=col }, row)
+    local track = new("Frame", { Size=UDim2.new(1,-16,0,4), Position=UDim2.fromOffset(8,24),
+        BackgroundColor3=Color3.fromRGB(15,17,22) }, row)
+    corner(track,2)
+    local a0 = (initV-minV)/(maxV-minV)
+    local fill = new("Frame", { Size=UDim2.new(a0,0,1,0), BackgroundColor3=col }, track)
+    corner(fill,2)
+    local fillGrad = new("UIGradient", {Color = ColorSequence.new(col, Color3.fromRGB(150, 200, 255)), Rotation = 0}, fill)
+    local knob = new("Frame", { Size=UDim2.fromOffset(10,10), AnchorPoint=Vector2.new(0.5,0.5),
+        Position=UDim2.new(a0,0,0.5,0), BackgroundColor3=Color3.new(1,1,1), ZIndex=3 }, track)
+    corner(knob,5)
+    stroke(knob,Color3.fromRGB(20,22,30),1)
+    local rec = { track=track, page=page }
+    function rec.setFromX(x)
+        if isMin then return end
+        local p,w = track.AbsolutePosition, track.AbsoluteSize.X
+        if w<=0 then return end
+        local a = math.clamp((x-p.X)/w,0,1)
+        local v = math.floor(minV + (maxV-minV)*a +0.5)
+        fill.Size = UDim2.new(a,0,1,0)
+        knob.Position = UDim2.new(a,0,0.5,0)
+        valLbl.Text = tostring(v)
+        if onChange then onChange(v) end
+    end
+    table.insert(sliders, rec)
+    return rec
+end
+
+local function makeSwitch(page, y, label, key)
+    local row = new("Frame", { Size=UDim2.new(1,0,0,26), Position=UDim2.fromOffset(0,y),
+        BackgroundColor3=ELEM_BG }, page)
+    corner(row,6)
+    new("TextLabel", { Size=UDim2.new(1,-44,1,0), Position=UDim2.fromOffset(8,0), BackgroundTransparency=1,
+        Text=label, Font=Enum.Font.Gotham, TextSize=11, TextXAlignment=Enum.TextXAlignment.Left, TextColor3=TEXT_COLOR }, row)
+    local toggle = new("Frame", { Size=UDim2.fromOffset(30,16), Position=UDim2.new(1,-40,0.5,-8),
+        BackgroundColor3=CFG[key] and ACCENT or Color3.fromRGB(60,65,80) }, row)
+    corner(toggle,8)
+    local dot = new("Frame", { Size=UDim2.fromOffset(12,12),
+        Position=CFG[key] and UDim2.new(1,-14,0.5,-6) or UDim2.new(0,2,0.5,-6),
+        BackgroundColor3=Color3.new(1,1,1) }, toggle)
+    corner(dot,6)
+    local btn = new("TextButton", { Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, Text="" }, row)
+    btn.MouseButton1Click:Connect(function()
+        if isMin then return end
+        CFG[key] = not CFG[key]
+        tw(toggle, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = CFG[key] and ACCENT or Color3.fromRGB(60,65,80)})
+        tw(dot, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Position = CFG[key] and UDim2.new(1,-14,0.5,-6) or UDim2.new(0,2,0.5,-6)})
+    end)
+end
+
+local ITEM_CATS = {
+    { key = "item".."Mil",    label = "军事物资箱", color = Color3.fromRGB(255, 80, 80),
+    words = {"military", "mil_", "milcrate", "army", "军"} },
+    { key = "item".."Bin",    label = "垃圾桶",     color = Color3.fromRGB(120, 180, 130),
+    words = {"garbage can", "trash can", "trashcan", "dumpster", "bin", "垃圾桶", "垃圾箱"} },
+    { key = "item".."Trash",  label = "垃圾堆",     color = Color3.fromRGB(150, 150, 150),
+    words = {"trash", "garbage", "junk", "rubbish", "debris", "垃圾", "杂物堆"} },
+    { key = "item".."Barrel", label = "油桶",       color = Color3.fromRGB(255, 150, 60),
+    words = {"barrel", "oil drum", "fuel tank", "canister", "drum", "油桶", "汽油桶"} },
+    { key = "item".."Crate",  label = "物资箱",     color = Color3.fromRGB(255, 210, 80),
+    words = {"crate", "loot", "chest", "storage", "supply", "box", "物资", "木箱", "箱子"} },
+    { key = "item".."Metal",  label = "金属矿",     color = Color3.fromRGB(120, 200, 255),
+    words = {"metal", "iron", "ore", "steel", "copper", "金属矿", "铁矿", "矿石"} },
+    { key = "item".."Sulfur", label = "硫酸盐",     color = Color3.fromRGB(230, 120, 255),
+    words = {"sulfur", "sulphur", "硫酸", "硫磺"} },
+    { key = "item".."Wood",   label = "树",         color = Color3.fromRGB(90, 220, 120),
+    words = {"tree", "pine", "oak", "birch", "deadwood", "log", "树", "树木"} },
+    { key = "item".."Stone",  label = "石头",       color = Color3.fromRGB(180, 180, 180),
+    words = {"stone", "rock", "boulder", "石"} },
+    { key = "item".."Food",   label = "食物",       color = Color3.fromRGB(255, 170, 200),
+    words = {"food", "apple", "berry", "meat", "water", "can", "食物", "苹果", "浆果"} },
+}
+
+local itemLabels = {}
+
+local function destroyItemLabel(lab)
+    if not lab then return end
+    pcall(function()
+        if lab.kind == "drawing" then lab.obj:Remove() else lab.obj:Destroy() end
+    end)
+end
+
+local function makeSwitchSmall(page, y, label, key)
+    local row = new("Frame", { Size = UDim2.new(1,0,0,24), Position = UDim2.fromOffset(0, y),
+        BackgroundColor3 = ELEM_BG }, page)
+    corner(row, 6)
+    new("TextLabel", { Size = UDim2.new(1,-38,1,0), Position = UDim2.fromOffset(6,0),
+        BackgroundTransparency = 1, Text = label, Font = Enum.Font.Gotham, TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT_COLOR }, row)
+    local toggle = new("Frame", { Size = UDim2.fromOffset(26,14), Position = UDim2.new(1,-32,0.5,-7),
+        BackgroundColor3 = CFG[key] and ACCENT or Color3.fromRGB(60,65,80) }, row)
+    corner(toggle, 7)
+    local dot = new("Frame", { Size = UDim2.fromOffset(10,10),
+        Position = CFG[key] and UDim2.new(1,-12,0.5,-5) or UDim2.new(0,2,0.5,-5),
+        BackgroundColor3 = Color3.new(1,1,1) }, toggle)
+    corner(dot, 5)
+    local btn = new("TextButton", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Text = "" }, row)
+    btn.MouseButton1Click:Connect(function()
+        if isMin then return end
+        CFG[key] = not CFG[key]
+        tw(toggle, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = CFG[key] and ACCENT or Color3.fromRGB(60,65,80)})
+        tw(dot, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Position = CFG[key] and UDim2.new(1,-12,0.5,-5) or UDim2.new(0,2,0.5,-5)})
+    end)
+    return row
+end
+
+local BONE_LIST = {}
+local destroySkeleton
+
+local function buildUI()
+    GUI = new("ScreenGui", {Name=randGuiName,ResetOnSpawn=false,DisplayOrder=999,IgnoreGuiInset=true},guiParent())
+    
+    local watermark = new("TextLabel",{
+        Size = UDim2.new(0,200,0,18),
+        Position = UDim2.new(0,10,1,-24),
+        BackgroundTransparency = 1,
+        Text = "QQ交流群：516573154",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextColor3 = ACCENT,
+        TextStrokeTransparency = 0.5,
+        TextXAlignment = Enum.TextXAlignment.Left
+    },GUI)
+    local wmGlow = new("UIStroke", {Color = ACCENT, Thickness = 1, Transparency = 0.5}, watermark)
+    
+    FovCircle = new("Frame", {Size=UDim2.fromOffset(CFG.fov*2,CFG.fov*2),
+        Position=UDim2.new(0.5,0,0.5,0),AnchorPoint=Vector2.new(0.5,0.5),BackgroundTransparency=0.95,BackgroundColor3=Color3.new(0,0,0)},GUI)
+    corner(FovCircle,CFG.fov)
+    stroke(FovCircle,Color3.fromRGB(255,255,255),1.5)
+    
+    SAFovCircle = new("Frame", {Size=UDim2.fromOffset(CFG["saFov"]*2,CFG["saFov"]*2),
+        Position=UDim2.new(0.5,0,0.5,0),AnchorPoint=Vector2.new(0.5,0.5),BackgroundTransparency=0.95,
+        BackgroundColor3=Color3.new(0,0,0),Visible=false},GUI)
+    corner(SAFovCircle,CFG["saFov"])
+    stroke(SAFovCircle,Color3.fromRGB(190,120,255),1.5)
+    
+    SATracer = new("Frame", {BackgroundColor3=Color3.fromRGB(190,120,255),
+        BorderSizePixel=0,Visible=false,AnchorPoint=Vector2.new(0.5,0.5)},GUI)
+    TracerLine = new("Frame", {BackgroundColor3=ACCENT,
+        BorderSizePixel=0,Visible=false,AnchorPoint=Vector2.new(0.5,0.5)},GUI)
+
+    local panel = new("Frame", {Size=UDim2.fromOffset(320,280),Position=UDim2.new(0.5,-160,0.5,-140),
+        BackgroundColor3=PANEL_BG,Active=false,Draggable=false},GUI)
+    local panelCorner = corner(panel,10)
+    local pStroke = stroke(panel, Color3.fromRGB(60, 70, 95), 1)
+    pStroke.Transparency = 0.3
+
+    local topBar = new("Frame", {Size=UDim2.new(1,0,0,28),BackgroundColor3=Color3.fromRGB(28, 32, 42),Active=true},panel)
+    corner(topBar,10)
+    local topCover = new("Frame", {Size=UDim2.new(1,0,0.5,0),Position=UDim2.new(0,0,0.5,0),BackgroundColor3=Color3.fromRGB(28, 32, 42),BorderSizePixel=0},topBar)
+    
+    local titleLab = new("TextLabel", {Size=UDim2.new(1,-60,1,0),Position=UDim2.fromOffset(10,0),BackgroundTransparency=1,
+        Text="堕落生存 | 辅助",Font=Enum.Font.GothamBold,TextSize=12,TextColor3=TEXT_COLOR,TextXAlignment=Enum.TextXAlignment.Left},topBar)
+        
+    local minBtn = new("TextButton", {Size=UDim2.fromOffset(18,18),Position=UDim2.new(1,-46,0.5,-9),
+        BackgroundColor3=ELEM_BG,Text="—",Font=Enum.Font.GothamBold,TextSize=12,TextColor3=SUB_TEXT_COLOR},topBar)
+    corner(minBtn,6)
+    local closeBtn = new("TextButton", {Size=UDim2.fromOffset(18,18),Position=UDim2.new(1,-24,0.5,-9),
+        BackgroundColor3=Color3.fromRGB(255,80,80),Text="×",TextSize=14,
+        TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold},topBar)
+    corner(closeBtn,6)
+
+    local miniBtn = new("TextButton", {Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, Visible=false,
+        Text="绘制 0", Font=Enum.Font.GothamBold, TextSize=11,
+        TextColor3=Color3.new(1,1,1), ZIndex=5}, panel)
+
+    local miniTick = false
+    local dragging, dragStart, startPos = false, nil, nil
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging, dragStart, startPos = true, input.Position, panel.Position
+        end
+    end)
+    topBar.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    bind(UIS.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
+            local delta = input.Position - dragStart
+            panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+                                        startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end))
+    
+    tabCol = new("Frame", {Size=UDim2.new(0,50,1,-40),Position=UDim2.fromOffset(6,34),BackgroundTransparency=1},panel)
+    contentBox = new("Frame", {Size=UDim2.new(0,130,1,-40),Position=UDim2.fromOffset(62,34),BackgroundTransparency=1},panel)
+    
+    local pages = {}
+    local order = {"draw", "aim", "item", "sa"}
+    for _,k in ipairs(order) do
+        pages[k] = new("ScrollingFrame", {
+            Size=UDim2.new(1,0,1,0),
+            BackgroundTransparency=1,
+            Visible=false,
+            BorderSizePixel=0,
+            ScrollBarThickness=2,
+            ScrollBarImageColor3=ACCENT,
+            CanvasSize=UDim2.new(0,0,0,0),
+            AutomaticCanvasSize=Enum.AutomaticSize.Y
+        },contentBox)
+    end
+    
+    local dy = 0
+    for _,pair in ipairs({
+        {"ESP总开关", "enable".."ESP"}, {"方框", "box"}, {"骨骼", "skeleton"},
+        {"名称+距离", "name"}, {"血量", "health"},
+        {"人物武器", "weaponESP"},
+    }) do
+        makeSwitch(pages.draw, dy, pair[1], pair[2]); dy = dy+28
+    end
+    
+    makeSlider(pages.aim,0,"自瞄圈半径",FOV_MIN,FOV_MAX,CFG.fov,ACCENT,function(v) CFG.fov=v; applyFov() end)
+    makeSwitch(pages.aim,36,"自瞄圈显示","show".."Fov")
+    makeSwitch(pages.aim,68,"按住自瞄","aim".."Assist")
+    makeSwitch(pages.aim,100,"视线判定","aim".."Visible")
+    makeSwitch(pages.aim,132,"显示悬浮球","show".."Ball")
+    makeSwitch(pages.aim,164,"隐形悬浮球","hide".."BallUI")
+    makeSwitch(pages.aim,196,"开镜按住","scope".."Hold")
+    makeSwitch(pages.aim,228,"开镜自动自瞄","scope".."AutoAim")
+    
+    DIAG = new("TextLabel", {Size=UDim2.new(1,0,0,14),Position=UDim2.fromOffset(2,190),
+        BackgroundTransparency=1,Text="扫描 0 · 绘制 0 · 距离 900",
+        Font=Enum.Font.Gotham,TextSize=9,TextColor3=SUB_TEXT_COLOR,
+        TextXAlignment=Enum.TextXAlignment.Left},pages.draw)
+
+    local SA_C = Color3.fromRGB(190, 120, 255)
+    makeSwitch(pages.sa, 0,   "静默自瞄",   "saOn")
+    makeSwitch(pages.sa, 32,  "瞄准头部",   "saHead")
+    makeSwitch(pages.sa, 64,  "队伍检测",   "saTeam")
+    makeSwitch(pages.sa, 96,  "视线检测",   "saWall")
+    makeSwitch(pages.sa, 128, "显示静默圈", "saShowFov")
+    makeSwitch(pages.sa, 160, "射线显示",   "saTracer")
+    makeSwitch(pages.sa, 192, "打NPC",      "saNPC")
+    makeSlider(pages.sa, 224, "静默圈半径", 30, 300, CFG["saFov"], SA_C,
+        function(v) CFG["saFov"] = v; applySAFov() end)
+    makeSlider(pages.sa, 270, "命中率%", 0, 100, CFG["saChance"], SA_C,
+        function(v) CFG["saChance"] = v end)
+    
+    makeSwitch(pages.sa, 316, "直接伤害",   "saDamage")
+    makeSwitch(pages.sa, 348, "距离校验",   "saDmgRange")
+    makeSwitch(pages.sa, 380, "伤害抖动",   "saDmgJitter")
+    makeSlider(pages.sa, 412, "伤害值",     1, 200, CFG["saDamageVal"], SA_C,
+        function(v) CFG["saDamageVal"] = v end)
+    makeSlider(pages.sa, 458, "触发频率/秒", 1, 20, CFG["saDamageRate"], SA_C,
+        function(v) CFG["saDamageRate"] = v end)
+    new("TextLabel", {Size=UDim2.new(1,0,0,12),Position=UDim2.fromOffset(2,502),BackgroundTransparency=1,
+        Text="复制真实开火包 · 只换目标",Font=Enum.Font.Gotham,TextSize=9,
+        TextColor3=SUB_TEXT_COLOR,TextXAlignment=Enum.TextXAlignment.Left},pages.sa)
+
+    makeSwitchSmall(pages.item, 0, "物资总开关", "item".."ESP")
+    local iy = 26
+    for _, cat in ipairs(ITEM_CATS) do
+        makeSwitchSmall(pages.item, iy, cat.label, cat.key)
+        iy = iy + 26
+    end
+    
+    local feelBox = new("Frame", {Size=UDim2.new(0, 110, 1, -40), Position=UDim2.fromOffset(202, 34), BackgroundTransparency=1, ZIndex=3}, panel)
+    new("Frame", {Size=UDim2.new(0, 1, 1, -6), Position=UDim2.fromOffset(-6, 3), ZIndex=3,
+        BackgroundColor3=Color3.fromRGB(60, 70, 95), BackgroundTransparency=0.45, BorderSizePixel=0}, feelBox)
+    new("TextLabel", {Size=UDim2.new(1, 0, 0, 14), BackgroundTransparency=1, Text="手感",
+        Font=Enum.Font.GothamBold, TextSize=11, TextColor3=ACCENT, TextXAlignment=Enum.TextXAlignment.Left}, feelBox)
+    new("TextLabel", {Size=UDim2.new(1, 0, 0, 10), Position=UDim2.fromOffset(0, 14), BackgroundTransparency=1,
+        Text="随时可调 · 实时生效", Font=Enum.Font.Gotham, TextSize=8, TextColor3=SUB_TEXT_COLOR,
+        TextXAlignment=Enum.TextXAlignment.Left}, feelBox)
+        
+    makeSlider(feelBox, 28,  "平滑度",   1, 100, CFG.smooth, ACCENT, function(v) CFG.smooth = v end)
+    makeSlider(feelBox, 70,  "预判ms",   0, 300, CFG.pred, ACCENT, function(v) CFG.pred = v end)
+    makeSlider(feelBox, 112, "压枪强度", 0, 100, CFG.recoil, ACCENT, function(v) CFG.recoil = v end)
+    makeSlider(feelBox, 154, "开镜视野", 20, 90, CFG["scope".."Fov"], SCOPE_COLOR, function(v) CFG["scope".."Fov"] = v end)
+    
+    local npcBox = new("Frame", {Size=UDim2.new(0, 110, 1, -40), Position=UDim2.fromOffset(202, 34), BackgroundTransparency=1, ZIndex=3, Visible=false}, panel)
+    new("Frame", {Size=UDim2.new(0, 1, 1, -6), Position=UDim2.fromOffset(-6, 3), ZIndex=3,
+        BackgroundColor3=Color3.fromRGB(60, 70, 95), BackgroundTransparency=0.45, BorderSizePixel=0}, npcBox)
+    new("TextLabel", {Size=UDim2.new(1, 0, 0, 14), BackgroundTransparency=1, Text="人机绘制",
+        Font=Enum.Font.GothamBold, TextSize=11, TextColor3=ACCENT, TextXAlignment=Enum.TextXAlignment.Left}, npcBox)
+    new("TextLabel", {Size=UDim2.new(1, 0, 0, 10), Position=UDim2.fromOffset(0, 14), BackgroundTransparency=1,
+        Text="NPC 方框 · 骨骼 · 距离", Font=Enum.Font.Gotham, TextSize=8, TextColor3=SUB_TEXT_COLOR,
+        TextXAlignment=Enum.TextXAlignment.Left}, npcBox)
+        
+    local NY = 26
+    for _, pr in ipairs({
+        {"NPC总开关", "npc".."Master"}, {"NPC绘制", "npc".."ESP"}, {"NPC方框", "npc".."Box"},
+        {"NPC骨骼", "npc".."Skeleton"}, {"名称+距离", "npc".."Name"}, {"血量", "npc".."Health"},
+        {"NPC武器", "npc".."Weapon"}, {"NPC自瞄", "npc".."Aim"}, {"Boss绘制", "npc".."Boss"},
+        {"只显示Boss", "npc".."BossOnly"}, {"Boss优先自瞄", "npc".."BossAim"}
+    }) do
+        makeSwitchSmall(npcBox, NY, pr[1], pr[2])
+        NY = NY + 22
+    end
+
+    local tabs = {}
+    local tabStrokes = {}
+    local labels = {draw="绘制",aim="自瞄",item="物资",sa="寂寞"}
+    local currentTab = "draw"
+    local function selectTab(name)
+        currentTab = name
+        for k,page in pairs(pages) do
+            page.Visible = (k==name)
+            if k == name then
+                page.Position = UDim2.fromOffset(0, 10)
+                TweenService:Create(page, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                    {Position = UDim2.fromOffset(0, 0)}):Play()
+            end
+        end
+        for k,btn in pairs(tabs) do
+            if k==name then
+                tw(btn, TweenInfo.new(0.2), {BackgroundColor3 = ACCENT, TextColor3 = Color3.new(1,1,1)})
+                local st = tabStrokes[k]
+                if st then tw(st, TweenInfo.new(0.2), {Transparency = 0.5}) end
+            else
+                tw(btn, TweenInfo.new(0.2), {BackgroundColor3 = ELEM_BG, TextColor3 = SUB_TEXT_COLOR})
+                local st = tabStrokes[k]
+                if st then tw(st, TweenInfo.new(0.2), {Transparency = 0}) end
+            end
+        end
+        if not isMin then
+            feelBox.Visible = (name ~= "draw")
+            npcBox.Visible = (name == "draw")
+        end
+    end
+    
+    local ti=0
+    for _,k in ipairs(order) do
+        local btn = new("TextButton", {
+            Size=UDim2.new(1,0,0,26), Position=UDim2.fromOffset(0, ti*32),
+            BackgroundColor3=ELEM_BG, Text=labels[k],
+            Font=Enum.Font.GothamBold, TextSize=11, TextColor3=SUB_TEXT_COLOR,
+            AutoButtonColor=false
+        }, tabCol)
+        corner(btn,6)
+        local tbSt = stroke(btn, ACCENT, 1)
+        tbSt.Transparency = 0
+        tabStrokes[k] = tbSt
+        tabs[k]=btn
+        btn.MouseButton1Click:Connect(function()
+            if isMin then return end
+            selectTab(k)
+        end)
+        ti=ti+1
+    end
+    selectTab("draw")
+    
+    do
+        local popScale = new("UIScale", {Scale = 0.9}, panel)
+        panel.AnchorPoint = Vector2.new(0.5, 0.5)
+        panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+        tw(popScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1})
+    end
+
+    local TWEEN_UI = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local MINI_POS = UDim2.new(0.5, 0, 0, 16)
+    local savedPos = nil
+    local function setContentVisible(v)
+        tabCol.Visible = v
+        contentBox.Visible = v
+        feelBox.Visible = v and currentTab ~= "draw"
+        npcBox.Visible = v and currentTab == "draw"
+    end
+    
+    minBtn.MouseButton1Click:Connect(function()
+        isMin = not isMin
+        if isMin then
+            titleLab.Visible, minBtn.Visible, closeBtn.Visible = false, false, false
+            miniBtn.Text = "绘制 "..tostring(DRW.n)
+            miniBtn.Visible = true
+            tw(topBar, TWEEN_UI, {Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 0.62})
+            tw(panelCorner, TWEEN_UI, {CornerRadius = UDim.new(0, 13)})
+            tw(topCover, TWEEN_UI, {BackgroundTransparency = 0.62})
+            savedPos = panel.Position
+            tw(panel, TWEEN_UI, {Size = UDim2.fromOffset(72, 26), Position = MINI_POS, BackgroundTransparency = 0.62})
+            task.delay(0.2, function()
+                if isMin then
+                    setContentVisible(false)
+                end
+            end)
+            if not miniTick then
+                miniTick = true
+                task.spawn(function()
+                    while miniTick do
+                        if not isMin then break end
+                        miniBtn.Text = "绘制 "..tostring(DRW.n)
+                        task.wait(0.3)
+                    end
+                    miniTick = false
+                end)
+            end
+        else
+            miniBtn.Visible = false
+            titleLab.Visible, minBtn.Visible, closeBtn.Visible = true, true, true
+            setContentVisible(true)
+            tw(topBar, TWEEN_UI, {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 0})
+            tw(panelCorner, TWEEN_UI, {CornerRadius = UDim.new(0, 10)})
+            tw(topCover, TWEEN_UI, {BackgroundTransparency = 0})
+            tw(panel, TWEEN_UI, {Size = UDim2.fromOffset(320, 280), Position = savedPos or UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 0})
+        end
+    end)
+    
+    miniBtn.MouseButton1Click:Connect(function()
+        if isMin then
+            isMin = false
+            miniBtn.Visible = false
+            titleLab.Visible, minBtn.Visible, closeBtn.Visible = true, true, true
+            minBtn.Text = "—"
+            setContentVisible(true)
+            tw(topBar, TWEEN_UI, {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 0})
+            tw(panelCorner, TWEEN_UI, {CornerRadius = UDim.new(0, 10)})
+            tw(topCover, TWEEN_UI, {BackgroundTransparency = 0})
+            tw(panel, TWEEN_UI, {Size = UDim2.fromOffset(320, 280), Position = savedPos or UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 0})
+        end
+    end)
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        for i = 1, #BONE_LIST do
+            pcall(function() destroySkeleton(BONE_LIST[i]) end)
+        end
+        BONE_LIST = {}
+        for key, lab in pairs(itemLabels) do destroyItemLabel(lab) end
+        itemLabels = {}
+        CFG["saOn"] = false
+        uninstallSAHooks()
+        if GUI then GUI:Destroy() end
+        for _,b in ipairs(balls) do if b.gui then b.gui:Destroy() end end
+        DEAD = true
+    end)
+end
+
+bind(UIS.TouchStarted:Connect(function(input)
+    local pos = Vector2.new(input.Position.X, input.Position.Y)
+    local b = ballAt(pos)
+    if b then
+        b.pressed, b.touch = true, input
+        b.dragStart, b.btnStart, b.moved = pos, b.btn.Position, false
+        b.pressTime = os.clock()
+        if b == aimBall then
+            isAiming = true
+            pcall(function() bowSound:Play() end)
+        elseif b == scopeBall then
+            if CFG["scope".."Hold"] then setScope(true) end
+        end
+        return
+    end
+    local s = sliderAt(pos)
+    if s then
+        activeSlider, activeSliderTouch = s, input
+        s.setFromX(pos.X)
+    end
+end))
+
+bind(UIS.TouchMoved:Connect(function(input)
+    if activeSlider and activeSliderTouch == input then
+        activeSlider.setFromX(input.Position.X)
+        return
+    end
+    for _,b in ipairs(balls) do
+        if b.touch == input and b.pressed and not CFG["hide".."BallUI"] then
+            local pos = Vector2.new(input.Position.X, input.Position.Y)
+            local dlt = pos - b.dragStart
+            if dlt.Magnitude > 5 then
+                b.moved = true
+                b.btn.Position = UDim2.new(b.btnStart.X.Scale, b.btnStart.X.Offset + dlt.X,
+                                        b.btnStart.Y.Scale, b.btnStart.Y.Offset + dlt.Y)
+            end
+        end
+    end
+end))
+
+bind(UIS.TouchEnded:Connect(function(input)
+    if activeSliderTouch == input then
+        activeSlider, activeSliderTouch = nil, nil
+    end
+    for _,b in ipairs(balls) do
+        if b.touch == input then
+            local tapTime = os.clock() - (b.pressTime or 0)
+            local isTap = (not b.moved) or (tapTime < 0.35)
+            b.pressed, b.touch = false, nil
+            if b == aimBall then
+                isAiming = false
+            elseif b == scopeBall then
+                if CFG["scope".."Hold"] then
+                    setScope(false)
+                elseif isTap then
+                    setScope(not scopeActive)
+                end
+            end
+        end
+    end
+end))
+
+bind(UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isAiming = false
+        activeSlider, activeSliderTouch = nil, nil
+        if CFG["scope".."Hold"] then setScope(false) end
+    end
+end))
+
+local ESP = {}
+
+local BONES = {
+    {"Head", "neck"},
+    {"neck", "pelvis"},
+    {"neck", "lshoulder"},{"lshoulder", "lelbow"},{"lelbow", "lhand"},
+    {"neck", "rshoulder"},{"rshoulder", "relbow"},{"relbow", "rhand"},
+    {"pelvis", "lhip"},{"lhip", "lknee"},{"lknee", "lfoot"},
+    {"pelvis", "rhip"},{"rhip", "rknee"},{"rknee", "rfoot"},
+}
+
+local BoneDrawing = nil
+do
+    local ok = pcall(function()
+        local t = Drawing.new("Line")
+        t.Visible = false; t.Thickness = 1; t.Color = Color3.new(1,1,1); t.Transparency = 1
+        t:Remove()
+    end)
+    if ok then BoneDrawing = Drawing end
+end
+
+local function createBoneRenderer()
+    if BoneDrawing then
+        local lines = {}
+        for i = 1, #BONES do
+            local l = BoneDrawing.new("Line")
+            l.Thickness = 1
+            l.Color = CFG["vis".."Color"]
+            l.Transparency = 1
+            l.Visible = false
+            lines[i] = l
+        end
+        local rec = { mode = "drawing", lines = lines, thickness = 1 }
+        BONE_LIST[#BONE_LIST + 1] = rec
+        return rec
+    end
+    local frames = {}
+    for i = 1, #BONES do
+        frames[i] = new("Frame", {
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundColor3 = CFG["vis".."Color"],
+            BorderSizePixel = 0, Visible = false,
+        }, GUI)
+    end
+    local rec = { mode = "frame", frames = frames, thickness = 1 }
+    BONE_LIST[#BONE_LIST + 1] = rec
+    return rec
+end
+
+local function drawSkeleton(r, sp, color)
+    if not r then return end
+    local sw, sh = cam.ViewportSize.X, cam.ViewportSize.Y
+    local function isSafe(pt)
+        return pt.X > -sw * 2 and pt.X < sw * 3 and pt.Y > -sh * 2 and pt.Y < sh * 3
+    end
+    if r.mode == "drawing" then
+        for i, pair in ipairs(BONES) do
+            local p1, p2 = sp[pair[1]], sp[pair[2]]
+            local l = r.lines[i]
+            if p1 and p2 and isSafe(p1) and isSafe(p2) then
+                local dist = (p2 - p1).Magnitude
+                if dist > 2 and dist < 1500 then
+                    l.From, l.To = p1, p2
+                    l.Color = color
+                    l.Thickness = r.thickness
+                    l.Visible = true
+                else
+                    l.Visible = false
+                end
+            else
+                l.Visible = false
+            end
+        end
+    else
+        for i, pair in ipairs(BONES) do
+            local p1, p2 = sp[pair[1]], sp[pair[2]]
+            local b = r.frames[i]
+            if p1 and p2 and isSafe(p1) and isSafe(p2) then
+                local dx, dy = p2.X - p1.X, p2.Y - p1.Y
+                local len = math.sqrt(dx*dx + dy*dy)
+                if len > 2 and len < 1500 then
+                    b.Visible = true
+                    b.Position = UDim2.fromOffset(p1.X, p1.Y)
+                    b.Size = UDim2.fromOffset(len, 1)
+                    b.Rotation = math.deg(math.atan2(dy, dx))
+                    b.BackgroundColor3 = color
+                else
+                    b.Visible = false
+                end
+            else
+                b.Visible = false
+            end
+        end
+    end
+end
+
+local function hideSkeleton(r)
+    if not r then return end
+    if r.mode == "drawing" then
+        for i = 1, #r.lines do r.lines[i].Visible = false end
+    else
+        for i = 1, #r.frames do r.frames[i].Visible = false end
+    end
+end
+
+destroySkeleton = function(r)
+    if not r then return end
+    if r.mode == "drawing" then
+        for i = 1, #r.lines do pcall(function() r.lines[i]:Remove() end) end
+    else
+        for i = 1, #r.frames do pcall(function() r.frames[i]:Destroy() end) end
+    end
+end
+
+local function newESP()
+    local h = new("Frame", {BackgroundTransparency=1,Visible=false},GUI)
+    local box = new("Frame", {BackgroundTransparency=1,Visible=false},h)
+    local st = new("UIStroke", {Thickness=1.5},box)
+    local name = new("TextLabel", {BackgroundTransparency=1,Visible=false,Font=Enum.Font.GothamBold,TextSize=10,
+        Size=UDim2.fromOffset(140,12),ZIndex=10,
+        TextColor3=Color3.new(1,1,1),TextStrokeTransparency=0.2},h)
+    local hpBg = new("Frame", {BackgroundColor3=Color3.fromRGB(0,0,0),BackgroundTransparency=0.3,Visible=false},h)
+    corner(hpBg, 2)
+    local hpFg = new("Frame", {BackgroundColor3=Color3.fromRGB(0,255,0),Visible=false},h)
+    corner(hpFg, 2)
+    local weaponLbl = new("TextLabel", {
+        BackgroundTransparency=1,
+        Visible=false,
+        Font=Enum.Font.Gotham,
+        TextSize=10,
+        TextColor3=Color3.fromRGB(255,210,80),
+        TextStrokeTransparency=0.2,
+        Size=UDim2.fromOffset(120,12),
+        ZIndex=10,
+        TextXAlignment=Enum.TextXAlignment.Center
+    },h)
+    local headRing = new("Frame", {Size=UDim2.fromOffset(6,6),AnchorPoint=Vector2.new(0.5,0.5),BackgroundTransparency=1},h)
+    new("UICorner", {CornerRadius=UDim.new(0.5,0)}, headRing)
+    local headStroke = stroke(headRing,CFG["vis".."Color"],1.5)
+    local bones = createBoneRenderer()
+    return {
+        holder=h,box=box,st=st,name=name,hpBg=hpBg,hpFg=hpFg,
+        weaponLbl=weaponLbl,
+        headRing=headRing,headStroke=headStroke,
+        bones=bones
+    }
+end
+
+local function getSkeletonPoints(ch)
+    local pts = {}
+    local head = ch:FindFirstChild("Head")
+    if head and head:IsA("BasePart") then pts.Head = head.Position else return pts end
+    local upper = ch:FindFirstChild("UpperTorso")
+    local lower = ch:FindFirstChild("LowerTorso")
+    if upper and lower then
+        local lu = ch:FindFirstChild("LeftUpperArm")
+        local ll = ch:FindFirstChild("LeftLowerArm")
+        local lh = ch:FindFirstChild("LeftHand")
+        local ru = ch:FindFirstChild("RightUpperArm")
+        local rl = ch:FindFirstChild("RightLowerArm")
+        local rh = ch:FindFirstChild("RightHand")
+        local lul = ch:FindFirstChild("LeftUpperLeg")
+        local lll = ch:FindFirstChild("LeftLowerLeg")
+        local lf = ch:FindFirstChild("LeftFoot")
+        local rul = ch:FindFirstChild("RightUpperLeg")
+        local rll = ch:FindFirstChild("RightLowerLeg")
+        local rf = ch:FindFirstChild("RightFoot")
+        pts.neck = upper.Position + Vector3.new(0, upper.Size.Y/2, 0)
+        pts.pelvis = lower.Position - Vector3.new(0, lower.Size.Y/2, 0)
+        pts.lshoulder = lu and lu.Position or pts.neck
+        pts.rshoulder = ru and ru.Position or pts.neck
+        pts.lelbow = ll and ll.Position or pts.lshoulder
+        pts.relbow = rl and rl.Position or pts.rshoulder
+        pts.lhand = lh and lh.Position or pts.lelbow
+        pts.rhand = rh and rh.Position or pts.relbow
+        pts.lhip = lul and lul.Position or pts.pelvis
+        pts.rhip = rul and rul.Position or pts.pelvis
+        pts.lknee = lll and lll.Position or pts.lhip
+        pts.rknee = rll and rll.Position or pts.rhip
+        pts.lfoot = lf and lf.Position or pts.lknee
+        pts.rfoot = rf and rf.Position or pts.rknee
+    else
+        local torso = ch:FindFirstChild("Torso") or ch:FindFirstChild("UpperTorso")
+        if not torso then return pts end
+        local la = ch:FindFirstChild("Left Arm") or ch:FindFirstChild("LeftArm")
+        local ra = ch:FindFirstChild("Right Arm") or ch:FindFirstChild("RightArm")
+        local ll = ch:FindFirstChild("Left Leg") or ch:FindFirstChild("LeftLeg")
+        local rl = ch:FindFirstChild("Right Leg") or ch:FindFirstChild("RightLeg")
+        if not la or not ra or not ll or not rl then return pts end
+        pts.neck = torso.Position + Vector3.new(0, torso.Size.Y/2, 0)
+        pts.pelvis = torso.Position - Vector3.new(0, torso.Size.Y/2, 0)
+        pts.lshoulder = la.Position
+        pts.rshoulder = ra.Position
+        pts.lelbow = pts.lshoulder
+        pts.relbow = pts.rshoulder
+        pts.lhand = la.Position - Vector3.new(0, la.Size.Y/2, 0)
+        pts.rhand = ra.Position - Vector3.new(0, ra.Size.Y/2, 0)
+        pts.lhip = ll.Position
+        pts.rhip = rl.Position
+        pts.lknee = pts.lhip
+        pts.rknee = pts.rhip
+        pts.lfoot = ll.Position - Vector3.new(0, ll.Size.Y/2, 0)
+        pts.rfoot = rl.Position - Vector3.new(0, rl.Size.Y/2, 0)
+    end
+    return pts
+end
+
+local function getScreenBoundingBox(ch)
+    local minX, minY = math.huge, math.huge
+    local maxX, maxY = -math.huge, -math.huge
+    local found = false
+    local coreParts = {
+        "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso", "Torso",
+        "Left Arm", "Right Arm", "Left Leg", "Right Leg",
+        "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg",
+        "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg",
+        "LeftHand", "RightHand", "LeftFoot", "RightFoot"
+    }
+    for _, partName in ipairs(coreParts) do
+        local part = ch:FindFirstChild(partName)
+        if part and part:IsA("BasePart") then
+            local size = part.Size
+            local radius = math.max(size.X, size.Y, size.Z) / 2
+            local points = {
+                part.Position + Vector3.new(0, radius, 0),
+                part.Position - Vector3.new(0, radius, 0),
+                part.Position - Vector3.new(radius, 0, 0),
+                part.Position + Vector3.new(radius, 0, 0)
+            }
+            for _, pos in ipairs(points) do
+                local sp, on = cam:WorldToViewportPoint(pos)
+                if on and sp.Z > 0 and math.abs(sp.X) < 5000 and math.abs(sp.Y) < 5000 then
+                    minX = math.min(minX, sp.X)
+                    maxX = math.max(maxX, sp.X)
+                    minY = math.min(minY, sp.Y)
+                    maxY = math.max(maxY, sp.Y)
+                    found = true
+                end
+            end
+        end
+    end
+    if found then return minX, minY, maxX, maxY end
+    local r = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")
+    if not r then
+        for _, part in ipairs(ch:GetChildren()) do
+            if part:IsA("BasePart") then r = part; break end
+        end
+    end
+    if not r then return nil end
+    local base = r.Position
+    for _, off in ipairs({ Vector3.new(1.8, 3.2, 0), Vector3.new(-1.8, 3.2, 0),
+                           Vector3.new(1.8, -3.2, 0), Vector3.new(-1.8, -3.2, 0) }) do
+        local sp, on = cam:WorldToViewportPoint(base + off)
+        if on and sp.Z > 0 then
+            minX = math.min(minX, sp.X); maxX = math.max(maxX, sp.X)
+            minY = math.min(minY, sp.Y); maxY = math.max(maxY, sp.Y)
+            found = true
+        end
+    end
+    if found then return minX, minY, maxX, maxY end
+    return nil
+end
+
+local npcLabel = setmetatable({}, { __mode = "k" })
+
+local npcBoss  = setmetatable({}, { __mode = "k" })
+
+local AIM_MAX_DIST = 500
+
+local function pickTarget()
+    local best, bestD = nil, CFG.fov
+    local cpos = cam.CFrame.Position
+    local vp = cam.ViewportSize
+    local ctr = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+    local function test(ch)
+        if not ch or not ch.Parent then return end
+        local head = ch:FindFirstChild("Head")
+        if not head then return end
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.Health <= 0 then return end
+        if (head.Position - cpos).Magnitude > AIM_MAX_DIST then return end
+        local s, on = cam:WorldToViewportPoint(head.Position)
+        if not (on and s.Z > 0) then return end
+        local d = (Vector2.new(s.X, s.Y) - ctr).Magnitude
+        if d >= bestD then return end
+        if not isVisible(ch) then return end
+        bestD, best = d, { ch = ch, pos = head.Position }
+    end
+    local players = P:GetPlayers()
+    for i = 1, #players do
+        local pl = players[i]
+        if pl ~= lp and pl.Character then test(pl.Character) end
+    end
+    if CFG["npc".."Master"] and CFG["npc".."Aim"] then
+        if CFG["npc".."BossAim"] then
+            for i = 1, #NPCs do
+                local m = NPCs[i]
+                if m.Parent and npcBoss[m] then test(m) end
+            end
+            if best and npcBoss[best.ch] then return best end
+        end
+        for i = 1, #NPCs do
+            local m = NPCs[i]
+            if m.Parent then test(m) end
+        end
+    end
+    return best
+end
+
+local SA_MAX_DIST = 700
+local function saDir(origin, pos)
+    local d = pos - origin
+    local m = d.Magnitude
+    if m < 1e-4 then return Vector3.new(0, 0, -1) end
+    return d / m
+end
+
+local function pickSilentTarget()
+    local lpChar = lp.Character
+    if not lpChar then return nil end
+    local root = lpChar:FindFirstChild("HumanoidRootPart") or lpChar:FindFirstChild("Torso")
+    if not root then return nil end
+    local vp = cam.ViewportSize
+    local cx, cy = vp.X * 0.5, vp.Y * 0.5
+    local radius = CFG["saFov"]
+    local myTeam = lp.Team
+    local bestPart, bestScore = nil, nil
+    local function consider(ch)
+        if not ch then return end
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.Health <= 0 then return end
+        local part
+        if CFG["saHead"] then part = ch:FindFirstChild("Head") end
+        if not part then
+            part = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso") or ch:FindFirstChild("Head")
+        end
+        if not part then return end
+        if (root.Position - part.Position).Magnitude > SA_MAX_DIST then return end
+        local sp, on = cam:WorldToViewportPoint(part.Position)
+        if not (on and sp.Z > 0) then return end
+        local d = (Vector2.new(sp.X, sp.Y) - Vector2.new(cx, cy)).Magnitude
+        if d > radius or (bestScore and d >= bestScore) then return end
+        if CFG["saWall"] and not isVisible(ch) then return end
+        bestScore, bestPart = d, part
+    end
+    local players = P:GetPlayers()
+    for i = 1, #players do
+        local pl = players[i]
+        if pl ~= lp and pl.Character and (not CFG["saTeam"] or pl.Team ~= myTeam) then
+            consider(pl.Character)
+        end
+    end
+    if CFG["saNPC"] then
+        for i = 1, #NPCs do
+            local m = NPCs[i]
+            if m.Parent then consider(m) end
+        end
+    end
+    return bestPart
+end
+
+SA_HOOK_CAPABLE = not not (safeGlobal("hookmetamethod") and safeGlobal("newcclosure")
+    and safeGlobal("checkcaller") and safeGlobal("getnamecallmethod"))
+
+local SA_ERR = 0
+local function saPanic()
+    SA_ERR = SA_ERR + 1
+    if SA_ERR >= 6 then
+        CFG["saOn"] = false
+        pcall(uninstallSAHooks)
+    end
+end
+
+local dmgTemplates = {}
+local DMG_TTL = 6.0
+local DMG_NAME_HINTS = {"damage","hit","attack","deal","hurt","combat","dmg","slash","shoot","fire","kill","take"}
+local saDmgAcc = 0
+
+local function isDmgRemoteName(n)
+    local ln = string.lower(n or "")
+    for _, kw in ipairs(DMG_NAME_HINTS) do
+        if ln:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function recordDmgTemplate(self, args)
+    if not self or typeof(self) ~= "Instance" then return end
+    if not (self:IsA("RemoteEvent") or self:IsA("RemoteFunction")) then return end
+    if not isDmgRemoteName(self.Name) then return end
+    local tpl = {}
+    for i = 1, #args do tpl[i] = typeof(args[i]) end
+    dmgTemplates[self] = { args = args, tpl = tpl, t = os.clock() }
+end
+
+local function pruneDmgTemplates()
+    local now = os.clock()
+    for rmt, rec in pairs(dmgTemplates) do
+        if now - rec.t > DMG_TTL or not rmt.Parent then
+            dmgTemplates[rmt] = nil
+        end
+    end
+end
+
+local function buildDmgArgs(rec, targetPart, targetChar)
+    local targetHum = targetChar:FindFirstChildOfClass("Humanoid")
+    local out = {}
+    local lastNumIdx = nil
+    for i = 1, #rec.args do
+        local v, t = rec.args[i], rec.tpl[i]
+        if t == "Instance" then
+            if v and (v:IsA("BasePart") or v:IsA("Humanoid") or v:IsA("Model")) then
+                if v:IsA("Humanoid") and targetHum then out[i] = targetHum
+                else out[i] = targetPart end
+            else
+                out[i] = v
+            end
+        elseif t == "Vector3" then
+            out[i] = targetPart.Position
+        elseif t == "CFrame" then
+            out[i] = targetPart.CFrame
+        else
+            out[i] = v
+            if t == "number" then lastNumIdx = i end
+        end
+    end
+    if CFG["saDmgJitter"] and lastNumIdx then
+        local base = CFG["saDamageVal"]
+        local jit = 1 + (math.random() - 0.5) * 0.3
+        out[lastNumIdx] = math.floor(base * jit + 0.5)
+    end
+    return out
+end
+
+local saDmgLastFire = 0
+
+local function fireDamageNow(targetPart)
+    if not targetPart or not targetPart.Parent then return end
+    local targetChar = targetPart:FindFirstAncestorWhichIsA("Model")
+    if not targetChar or not targetChar:FindFirstChildOfClass("Humanoid") then return end
+    local now = os.clock()
+    if now - saDmgLastFire < 0.05 then return end
+    local lpChar = lp.Character
+    local lpRoot = lpChar and (lpChar:FindFirstChild("HumanoidRootPart") or lpChar:FindFirstChild("Torso"))
+    if CFG["saDmgRange"] and lpRoot then
+        if (lpRoot.Position - targetPart.Position).Magnitude > 100 then return end
+    end
+    pruneDmgTemplates()
+    local fires = 0
+    for rmt, rec in pairs(dmgTemplates) do
+        if rmt.Parent and fires < 3 then
+            local args = buildDmgArgs(rec, targetPart, targetChar)
+            pcall(function()
+                if rmt:IsA("RemoteEvent") then rmt:FireServer(table.unpack(args)) end
+            end)
+            fires = fires + 1
+        end
+    end
+    if fires > 0 then saDmgLastFire = now end
+end
+
+installSAHooks = function()
+    local hookmetamethod     = safeGlobal("hookmetamethod")
+    local newcclosure        = safeGlobal("newcclosure")
+    local checkcaller        = safeGlobal("checkcaller")
+    local getnamecallmethod  = safeGlobal("getnamecallmethod")
+    local getcallingscript   = safeGlobal("getcallingscript")
+    local unpackFn = table.unpack or unpack
+    local SA_METHODS = {
+        Raycast = true, FindPartOnRay = true, findPartOnRay = true,
+        FindPartOnRayWithIgnoreList = true, FindPartOnRayWithWhitelist = true,
+    }
+    local SA_SKIP_SRC = { ControlScript = true, ControlModule = true }
+    local unhooks = {}
+    if not (hookmetamethod and newcclosure and checkcaller and getnamecallmethod) then return end
+
+    local function guard(fn, fallback)
+        return newcclosure(function(...)
+            if not CFG["saOn"] then return fallback(...) end
+            local ok, res = pcall(fn, ...)
+            if ok then return res end
+            saPanic()
+            return fallback(...)
+        end)
+    end
+
+    pcall(function()
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(...)
+            local method = getnamecallmethod()
+            if CFG["saDamage"] and method == "FireServer" and not checkcaller() then
+                local self = ...
+                local okL = pcall(recordDmgTemplate, self, {select(2, ...)})
+                if not okL then saPanic() end
+            end
+            local part = currentSAPart
+            if not CFG["saOn"] or not part or not part.Parent then return oldNamecall(...) end
+            if not SA_METHODS[method] or checkcaller() then return oldNamecall(...) end
+            local self = ...
+            local args = { select(2, ...) }
+            local camPos = cam.CFrame.Position
+            local ok, res = pcall(function()
+                local callerOk = true
+                if getcallingscript then
+                    local ok2, src = pcall(getcallingscript)
+                    if ok2 and src and SA_SKIP_SRC[tostring(src)] then callerOk = false end
+                end
+                if not callerOk or math.random(1, 100) > CFG["saChance"] then return nil end
+                local origin
+                if method == "Raycast" or method == "FindPartOnRay" or method == "findPartOnRay"
+                    or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
+                    local a1 = args[1]
+                    if typeof(a1) == "Ray" then origin = a1.Origin elseif typeof(a1) == "Vector3" then origin = a1 end
+                else
+                    origin = camPos
+                end
+                if not origin or (origin - camPos).Magnitude > 30 then return nil end
+                if method == "Raycast" then
+                    local o, dir = args[1], args[2]
+                    if typeof(o) == "Vector3" and typeof(dir) == "Vector3" then
+                        args[2] = saDir(o, part.Position) * dir.Magnitude
+                        return oldNamecall(self, unpackFn(args))
+                    end
+                elseif false then
+                else
+                    local ray = args[1]
+                    if typeof(ray) == "Ray" then
+                        args[1] = Ray.new(ray.Origin, saDir(ray.Origin, part.Position) * ray.Direction.Magnitude)
+                        return oldNamecall(self, unpackFn(args))
+                    end
+                end
+                return nil
+            end)
+            if ok and res ~= nil then return res end
+            if not ok then saPanic() end
+            return oldNamecall(...)
+        end))
+        unhooks[#unhooks + 1] = function() oldNamecall:UnHook() end
+    end)
+
+    if not UIS.TouchEnabled then
+        pcall(function()
+            local Mouse = lp:GetMouse()
+            local oldIndex
+            oldIndex = hookmetamethod(game, "__index", guard(function(self, key)
+                local part = currentSAPart
+                if not (part and part.Parent) or self ~= Mouse or checkcaller() then
+                    return oldIndex(self, key)
+                end
+                if key == "Hit" or key == "hit" then
+                    return part.CFrame
+                elseif key == "Target" or key == "target" then
+                    return part
+                elseif key == "UnitRay" then
+                    local mo = Mouse.Origin
+                    return Ray.new(mo.Position, saDir(mo.Position, part.Position))
+                end
+                return oldIndex(self, key)
+            end, function(self, key) return oldIndex(self, key) end))
+            unhooks[#unhooks + 1] = function() oldIndex:UnHook() end
+        end)
+    end
+
+    local hf = safeGlobal("hookfunction")
+    if hf then
+        pcall(function()
+            local oldNew
+            oldNew = hf(Ray.new, guard(function(origin, direction)
+                local part = currentSAPart
+                if not (part and part.Parent) or checkcaller() then
+                    return oldNew(origin, direction)
+                end
+                if not origin or (origin - cam.CFrame.Position).Magnitude > 12 then
+                    return oldNew(origin, direction)
+                end
+                return oldNew(origin, saDir(origin, part.Position) * direction.Magnitude)
+            end, function(origin, direction) return oldNew(origin, direction) end))
+            unhooks[#unhooks + 1] = function() oldNew:UnHook() end
+        end)
+    end
+
+    SA_READY = #unhooks > 0
+    if not SA_READY then
+        unhooks = {}
+        return
+    end
+    saUnhook = function()
+        SA_READY, SA_ERR = false, 0
+        for i = 1, #unhooks do pcall(unhooks[i]) end
+        unhooks = {}
+    end
+end
+
+local AIM = nil
+
+local recoilAcc = 0
+
+local NPC_REFRESH = 1.0
+
+local NPC_LIMIT = 150
+
+local lastNPCScan = -1
+
+local function refreshNPC()
+    if not CFG["npc".."Master"] then
+        if #NPCs > 0 then NPCs = {} end
+        return
+    end
+    local now = os.clock()
+    if now - lastNPCScan < NPC_REFRESH then return end
+    lastNPCScan = now
+    local tmp = {}
+    local n = 0
+    for _, desc in ipairs(workspace:GetDescendants()) do
+        if desc:IsA("Model") then
+            local hum = desc:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 and desc:FindFirstChild("Head") then
+                if not P:GetPlayerFromCharacter(desc) then
+                    n = n + 1
+                    if n > NPC_LIMIT then break end
+                    tmp[n] = desc
+                    npcLabel[desc] = tr(desc.Name)
+                    npcBoss[desc] = isBossName(desc.Name)
+                end
+            end
+        end
+    end
+    NPCs = tmp
+end
+
+local ITEM_SCAN_INTERVAL = 4
+local ITEM_MAX_DIST = 400
+local ITEM_LIMIT = 100
+local itemCache = {}
+local lastItemScan = 0
+
+local function matchItemCat(name)
+    if not name or name == "" then return nil end
+    local ln = string.lower(name)
+    for _, cat in ipairs(ITEM_CATS) do
+        for _, kw in ipairs(cat.words) do
+            if ln:find(kw, 1, true) then return cat end
+        end
+    end
+    return nil
+end
+
+local function isCharacterPart(part)
+    local model = part:FindFirstAncestorWhichIsA("Model")
+    if model then
+        if model:FindFirstChildOfClass("Humanoid") then return true end
+        if P:GetPlayerFromCharacter(model) then return true end
+    end
+    return false
+end
+
+local itemCatMemo = {}
+
+local function matchItemCatCached(name)
+    local c = itemCatMemo[name]
+    if c == nil then
+        local ln = string.lower(name)
+        if string.find(ln, "hitbox", 1, true) or string.find(ln, "boundingbox", 1, true)
+            or string.find(ln, "collision", 1, true) then
+            c = false
+        else
+            c = matchItemCat(name) or false
+        end
+        itemCatMemo[name] = c
+    end
+    return c
+end
+
+local function refreshItems()
+    local now = os.clock()
+    if now - lastItemScan < ITEM_SCAN_INTERVAL then return end
+    lastItemScan = now
+    local found = {}
+    if not cam then itemCache = found; return end
+    local camPos = cam.CFrame.Position
+    local n = 0
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("BasePart") and d.Name ~= "" and d.Name ~= "Handle" then
+            local cat = matchItemCatCached(d.Name)
+            if cat and CFG[cat.key] then
+                if not isCharacterPart(d) then
+                    local dist = (d.Position - camPos).Magnitude
+                    if dist <= ITEM_MAX_DIST then
+                        local model = d:FindFirstAncestorWhichIsA("Model")
+                        local key = model or d
+                        if not found[key] then
+                            n = n + 1
+                            if n > ITEM_LIMIT then break end
+                            found[key] = { part = d, cat = cat }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    itemCache = found
+end
+
+local function makeItemLabel(color)
+    local lb = new("TextLabel", { BackgroundTransparency = 1, Font = Enum.Font.GothamBold,
+        TextSize = 10, TextColor3 = color, TextStrokeTransparency = 0.3,
+        Size = UDim2.fromOffset(120,14), AnchorPoint = Vector2.new(0.5,1), Visible = false }, GUI)
+    return { kind = "frame", obj = lb }
+end
+
+local lastItemDraw = 0
+local ITEM_DRAW_INTERVAL = 1 / 15
+
+local function drawItemESP()
+    if not CFG["item".."ESP"] then
+        for key, lab in pairs(itemLabels) do destroyItemLabel(lab); itemLabels[key] = nil end
+        return
+    end
+    local now = os.clock()
+    if now - lastItemDraw < ITEM_DRAW_INTERVAL then return end
+    lastItemDraw = now
+    refreshItems()
+    local camPos = cam.CFrame.Position
+    for key, it in pairs(itemCache) do
+        if not (it.part and it.part.Parent) then
+            itemCache[key] = nil
+            continue
+        end
+        local lab = itemLabels[key]
+        if not lab then
+            lab = makeItemLabel(it.cat.color)
+            itemLabels[key] = lab
+        end
+        if lab then
+            local pos = it.part.Position + Vector3.new(0, 1.5, 0)
+            local sp, on = cam:WorldToViewportPoint(pos)
+            local dist = math.floor((it.part.Position - camPos).Magnitude + 0.5)
+            if on and sp.Z > 0 and lab then
+                local text = it.cat.label .. " [" .. dist .. "m]"
+                if lab._txt ~= text then
+                    lab._txt = text
+                    lab.obj.Text = text
+                end
+                lab.obj.Position = UDim2.fromOffset(sp.X, sp.Y)
+                lab.obj.Visible = true
+            else
+                if lab.obj.Visible then lab.obj.Visible = false end
+            end
+        end
+    end
+    for key, lab in pairs(itemLabels) do
+        if not itemCache[key] then
+            destroyItemLabel(lab)
+            itemLabels[key] = nil
+        end
+    end
+end
+
+local ESP_HZ = 20
+local heavyDt = 1 / ESP_HZ
+local heavyAccum = 0
+local espList = {}
+local espCount = 0
+local espStamp = 0
+local WHITE = Color3.new(1, 1, 1)
+local BOSS_BOX_COLOR = Color3.fromRGB(255, 60, 60)
+local NPC_BOX_COLOR  = Color3.fromRGB(255, 190, 60)
+local BOSS_NAME_COLOR = Color3.fromRGB(255, 130, 130)
+local ESP_MAX_DIST = 900
+
+local function buildList()
+    espCount = 0
+    local players = P:GetPlayers()
+    for i = 1, #players do
+        local pl = players[i]
+        local ch = pl.Character
+        if pl ~= lp and ch then
+            espCount = espCount + 1
+            local it = espList[espCount]
+            if not it then it = {}; espList[espCount] = it end
+            it.ch, it.label, it.isNPC, it.isBoss = ch, pl.Name, false, false
+        end
+    end
+    if CFG["npc".."Master"] and (CFG["npc".."ESP"] or CFG["npc".."Boss"]) then
+        for i = 1, #NPCs do
+            local m = NPCs[i]
+            if m.Parent then
+                espCount = espCount + 1
+                local it = espList[espCount]
+                if not it then it = {}; espList[espCount] = it end
+                it.ch, it.label, it.isNPC, it.isBoss = m, npcLabel[m] or m.Name, true, npcBoss[m] == true
+            end
+        end
+    end
+    for i = espCount + 1, #espList do
+        local it = espList[i]
+        if it and it.ch then it.ch = nil end
+    end
+end
+
+local function unitOff(e)
+    if e.holder.Visible then e.holder.Visible = false end
+    if e.headRing.Visible then e.headRing.Visible = false end
+    if e._skeld then
+        hideSkeleton(e.bones)
+        e._skeld = false
+    end
+end
+
+local function updateUnit(it, camPos)
+    local ch = it.ch
+    local e = ESP[ch]
+    if not e then
+        local hasPart = false
+        for _, part in ipairs(ch:GetChildren()) do
+            if part:IsA("BasePart") then hasPart = true; break end
+        end
+        if not hasPart then return end
+        e = newESP()
+        ESP[ch] = e
+    end
+    e.stamp = espStamp
+    local hum = e.hum
+    if hum and hum.Parent ~= ch then hum = nil; e.hum = nil end
+    if not hum then
+        hum = ch:FindFirstChildOfClass("Humanoid")
+        e.hum = hum
+    end
+    if hum and hum.Health <= 0 then unitOff(e); return end
+    local isNPC, isBoss = it.isNPC, it.isBoss
+    local drawOn, boxOn, nameOn, hpOn, wpnOn, skelOn
+    if isNPC then
+        drawOn = CFG["npc".."Master"] and (CFG["npc".."ESP"] or (isBoss and CFG["npc".."Boss"]))
+        if CFG["npc".."BossOnly"] and not isBoss then drawOn = false end
+        boxOn  = CFG["npc".."Box"]
+        nameOn = CFG["npc".."Name"]
+        hpOn   = CFG["npc".."Health"]
+        wpnOn  = CFG["npc".."Weapon"]
+        skelOn = CFG["npc".."Skeleton"]
+    else
+        drawOn = CFG["enable".."ESP"]
+        boxOn, nameOn, hpOn = CFG.box, CFG.name, CFG.health
+        wpnOn  = CFG["weaponESP"]
+        skelOn = CFG.skeleton
+    end
+    if not drawOn then unitOff(e); return end
+    local r = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")
+    if not r then
+        for _, part in ipairs(ch:GetChildren()) do
+            if part:IsA("BasePart") then r = part; break end
+        end
+    end
+    if not r then unitOff(e); return end
+    local refPos = r.Position
+    if (refPos - camPos).Magnitude > ESP_MAX_DIST then unitOff(e); return end
+    local minX, minY, maxX, maxY = getScreenBoundingBox(ch)
+    if not minX then unitOff(e); return end
+    if not e.holder.Visible then e.holder.Visible = true end
+    local width = maxX - minX
+    local height = maxY - minY
+    local cx = minX + width / 2
+    local drawY = minY
+    local drawX = minX
+    local vis = isVisible(ch)
+    e.occ = (not vis)
+    local skelColor = vis and CFG["vis".."Color"] or CFG["skelOccludedColor"]
+    local color = vis and CFG["vis".."Color"] or CFG["skelOccludedColor"]
+    if isBoss then
+        color = BOSS_BOX_COLOR
+    elseif isNPC then
+        color = NPC_BOX_COLOR
+    end
+    local thickness = isBoss and 2 or 1
+    if e._c ~= color then e.st.Color = color; e._c = color end
+    if e._th ~= thickness then e.st.Thickness = thickness; e._th = thickness end
+    if e._bv ~= boxOn then e.box.Visible = boxOn; e._bv = boxOn end
+    e.box.Size = UDim2.fromOffset(width, height)
+    e.box.Position = UDim2.fromOffset(drawX, drawY)
+    if e._nv ~= nameOn then e.name.Visible = nameOn; e._nv = nameOn end
+    if nameOn then
+        local dist = math.floor((r.Position - camPos).Magnitude)
+        local txt = (isBoss and "【BOSS】" or "") .. it.label .. (CFG.distance and (" [" .. dist .. "m]") or "")
+        if e._txt ~= txt then e.name.Text = txt; e._txt = txt end
+        local ncol = isBoss and BOSS_NAME_COLOR or WHITE
+        if e._ncol ~= ncol then e.name.TextColor3 = ncol; e._ncol = ncol end
+        e.name.Position = UDim2.fromOffset(cx - 70, drawY - 12)
+    end
+    if hpOn and hum then
+        local frac = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+        if not e.hpBg.Visible then e.hpBg.Visible, e.hpFg.Visible = true, true end
+        e.hpBg.Size = UDim2.fromOffset(3, height)
+        e.hpBg.Position = UDim2.fromOffset(drawX - 6, drawY)
+        e.hpFg.Size = UDim2.fromOffset(3, height * frac)
+        e.hpFg.Position = UDim2.fromOffset(drawX - 6, drawY + height * (1 - frac))
+        local pct = math.floor(frac * 50)
+        if e._hp ~= pct then
+            e.hpFg.BackgroundColor3 = Color3.fromRGB(255 * (1 - frac), 255 * frac, 0)
+            e._hp = pct
+        end
+    elseif e.hpBg.Visible then
+        e.hpBg.Visible, e.hpFg.Visible = false, false
+        e._hp = nil
+    end
+    if wpnOn then
+        if not e.weaponLbl.Visible then e.weaponLbl.Visible = true end
+        local raw = getWeaponNameCached(ch)
+        local show = raw and translateWeaponCached(raw) or "无武器"
+        if e._wep ~= show then e.weaponLbl.Text = show; e._wep = show end
+        local ww = math.clamp(width, 40, 140)
+        e.weaponLbl.Size = UDim2.fromOffset(ww, 12)
+        e.weaponLbl.Position = UDim2.fromOffset(cx - ww / 2, maxY + 2)
+    elseif e.weaponLbl.Visible then
+        e.weaponLbl.Visible = false
+        e._wep = nil
+    end
+    if skelOn then
+        local ok, pts = pcall(getSkeletonPoints, ch)
+        if ok and pts and (pts.Head or pts.neck) then
+            local sp = e.sp
+            if not sp then sp = {}; e.sp = sp end
+            table.clear(sp)
+            for k, v in pairs(pts) do
+                local p, on = cam:WorldToViewportPoint(v)
+                if on and p.Z > 0 and math.abs(p.X) < 5000 and math.abs(p.Y) < 5000 then
+                    sp[k] = Vector2.new(p.X, p.Y)
+                end
+            end
+            if sp.Head then
+                e.headRing.Visible = true
+                e.headRing.Position = UDim2.fromOffset(sp.Head.X, sp.Head.Y)
+                local rr = math.clamp(height * 0.11, 3, 10)
+                if e._rr ~= rr then
+                    e.headRing.Size = UDim2.fromOffset(rr * 2, rr * 2)
+                    e._rr = rr
+                end
+                e.headStroke.Color = skelColor
+            else
+                e.headRing.Visible = false
+            end
+            drawSkeleton(e.bones, sp, skelColor)
+            e._skeld = true
+        else
+            e.headRing.Visible = false
+            if e._skeld then hideSkeleton(e.bones); e._skeld = false end
+        end
+    else
+        e.headRing.Visible = false
+        if e._skeld then hideSkeleton(e.bones); e._skeld = false end
+    end
+end
+
+bind(RS.RenderStepped:Connect(function(dt)
+    if DEAD or not GUI then return end
+    local curCam = workspace.CurrentCamera
+    if curCam ~= cam then
+        cam = curCam
+        scopeActive = false
+        baseFOV = curCam and curCam.FieldOfView or baseFOV
+    end
+    if not cam then return end
+    local vp = cam.ViewportSize
+    local center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+    if scopeActive then
+        local wantFov = CFG["scope".."Fov"]
+        if math.abs(cam.FieldOfView - wantFov) > 0.5 then cam.FieldOfView = wantFov end
+    else
+        if math.abs(cam.FieldOfView - baseFOV) > 0.5 then baseFOV = cam.FieldOfView end
+    end
+    local wantAim = isAiming or (scopeActive and CFG["scope".."AutoAim"])
+    if CFG["aim".."Assist"] and wantAim and not aimBall.moved and AIM then
+        local aimPos = AIM.pos
+        if CFG.pred > 0 and AIM.ch then
+            local v = getVel(AIM.ch, aimPos)
+            aimPos = aimPos + v * (CFG.pred / 1000)
+        end
+        local alpha = 1 - (CFG.smooth / 100) * 0.97
+        cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, aimPos), math.clamp(alpha, 0.03, 1))
+        if CFG.recoil > 0 then
+            local maxR = (CFG.recoil / 100) * 0.12
+            recoilAcc = math.min(recoilAcc + dt * maxR * 2.2, maxR)
+            cam.CFrame = cam.CFrame * CFrame.Angles(-recoilAcc, 0, 0)
+        end
+    else
+        recoilAcc = recoilAcc * 0.86
+        if recoilAcc < 0.0004 then recoilAcc = 0 end
+    end
+    heavyAccum = heavyAccum + dt
+    if heavyAccum < heavyDt then return end
+    heavyAccum = 0
+    for char, espObj in pairs(ESP) do
+        if not char.Parent then
+            espObj.holder.Visible = false
+            destroySkeleton(espObj.bones)
+            ESP[char] = nil
+        end
+    end
+    if CFG["npc".."Master"] and (CFG["npc".."Aim"] or CFG["npc".."ESP"] or CFG["npc".."Boss"]) then
+        refreshNPC()
+    elseif #NPCs > 0 then
+        NPCs = {}
+    end
+    drawItemESP()
+    local needTarget = (CFG["aim".."Assist"] and wantAim) or CFG["show".."Fov"]
+    AIM = needTarget and pickTarget() or nil
+    if CFG["saOn"] and not SA_READY and not saUnhook then
+        if SA_HOOK_CAPABLE then
+            installSAHooks()
+        else
+            CFG["saOn"] = false
+        end
+    elseif not CFG["saOn"] and saUnhook then
+        uninstallSAHooks()
+    end
+    currentSAPart = CFG["saOn"] and pickSilentTarget() or nil
+    if CFG["saDamage"] and currentSAPart and SA_READY then
+        local interval = 1 / math.max(CFG["saDamageRate"], 1)
+        local jitter = 0.75 + math.random() * 0.5
+        saDmgAcc = saDmgAcc + dt
+        if saDmgAcc >= interval * jitter then
+            saDmgAcc = 0
+            fireDamageNow(currentSAPart)
+        end
+    else
+        saDmgAcc = 0
+    end
+    local ballShow = CFG["show".."Ball"] and not CFG["hide".."BallUI"]
+    for i = 1, #balls do
+        local b = balls[i]
+        if b.btn.Visible ~= ballShow then b.btn.Visible = ballShow end
+        if ballShow then
+            local tr = (b == scopeBall and scopeActive) and 0.05 or ((b.pressed and 0.05) or 0.25)
+            if b.btn.BackgroundTransparency ~= tr then b.btn.BackgroundTransparency = tr end
+            if b.btn.TextTransparency ~= 0 then b.btn.TextTransparency = 0 end
+            local stTr = (b.pressed or (b == scopeBall and scopeActive)) and 0 or 0.2
+            if b.stroke.Transparency ~= stTr then b.stroke.Transparency = stTr end
+        end
+    end
+    if FovCircle then
+        local fv = CFG["show".."Fov"]
+        if FovCircle.Visible ~= fv then FovCircle.Visible = fv end
+    end
+    if SAFovCircle then
+        local sv = CFG["saOn"] and CFG["saShowFov"]
+        if SAFovCircle.Visible ~= sv then SAFovCircle.Visible = sv end
+    end
+    if SATracer then
+        local tp = currentSAPart
+        if CFG["saOn"] and CFG["saTracer"] and tp and tp.Parent then
+            local ssp, son = cam:WorldToViewportPoint(tp.Position)
+            if son and ssp.Z > 0 and ssp.X >= 0 and ssp.X <= vp.X and ssp.Y >= 0 and ssp.Y <= vp.Y then
+                local sdx, sdy = ssp.X - center.X, ssp.Y - center.Y
+                SATracer.Visible = true
+                SATracer.Position = UDim2.fromOffset((center.X + ssp.X) / 2, (center.Y + ssp.Y) / 2)
+                SATracer.Size = UDim2.fromOffset(math.sqrt(sdx * sdx + sdy * sdy), 1.5)
+                SATracer.Rotation = math.deg(math.atan2(sdy, sdx))
+            elseif SATracer.Visible then
+                SATracer.Visible = false
+            end
+        elseif SATracer.Visible then
+            SATracer.Visible = false
+        end
+    end
+    if TracerLine then
+        if CFG["show".."Fov"] and AIM then
+            local sp, onScreen = cam:WorldToViewportPoint(AIM.pos)
+            if onScreen and sp.Z > 0 and sp.X >= 0 and sp.X <= vp.X and sp.Y >= 0 and sp.Y <= vp.Y then
+                local dx, dy = sp.X - center.X, sp.Y - center.Y
+                TracerLine.Visible = true
+                TracerLine.Position = UDim2.fromOffset((center.X + sp.X) / 2, (center.Y + sp.Y) / 2)
+                TracerLine.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), 1.5)
+                TracerLine.Rotation = math.deg(math.atan2(dy, dx))
+            elseif TracerLine.Visible then
+                TracerLine.Visible = false
+            end
+        elseif TracerLine.Visible then
+            TracerLine.Visible = false
+        end
+    end
+    buildList()
+    local camPos = cam.CFrame.Position
+    espStamp = espStamp + 1
+    local dn, occN = 0, 0
+    for i = 1, espCount do
+        local it = espList[i]
+        local okU = pcall(updateUnit, it, camPos)
+        if not okU then
+            it.bad = (it.bad or 0) + 1
+            if it.bad >= 3 then it.ch = nil end
+        end
+        local e = it.ch and ESP[it.ch]
+        if e and e.holder and e.holder.Visible then
+            dn = dn + 1
+            if e.occ then occN = occN + 1 end
+        end
+    end
+    DRW.n = dn
+    DRW.o = occN
+    if DIAG then
+        local txt = "扫描 "..espCount.." · 绘制 "..dn.." · 遮挡 "..occN.." · 距离 "..ESP_MAX_DIST
+        if DIAG.Text ~= txt then DIAG.Text = txt end
+    end
+    for _, e in pairs(ESP) do
+        if e.stamp ~= espStamp then unitOff(e) end
+    end
+end))
+
+local okB, errB = pcall(buildUI)
+if not okB then
+    print("[798] 界面构建失败: "..tostring(errB))
+    local t = Instance.new("TextLabel", Instance.new("ScreenGui", game:GetService("CoreGui")))
+    t.Size = UDim2.new(1, 0, 0, 60); t.Position = UDim2.new(0, 0, 0, 56)
+    t.TextColor3 = Color3.fromRGB(255, 80, 80); t.TextWrapped = true
+    t.Text = "798 出错: "..tostring(errB)
+end
